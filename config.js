@@ -332,6 +332,7 @@ window.SITE = {
 
   /* ---------- 12. SEARCH ENGINES ---------------------------------------- */
   seo: {
+    url: "https://smartspherical.github.io/real-estate-sign-installation/",   // the site's public address (used for search engines & link previews)
     title: { en: "Northline Sign Posts | Real Estate Sign Installation in the GTA", zh: "北线地产招牌 | 大多伦多地产招牌安装" },
     description: {
       en: "Real estate post & panel sign installation, rider swaps, open house signs and removal for realtors in Toronto and the GTA. Same-day installs.",

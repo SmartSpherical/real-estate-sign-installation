@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://smartspherical.github.io/real-estate-sign-installation/sitemap.xml

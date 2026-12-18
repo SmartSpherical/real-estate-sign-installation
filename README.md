@@ -36,7 +36,14 @@ To change the address, edit the end of `contact.formEndpoint` in `config.js`.
 
 ### After big edits
 
-If a change doesn't show up, browsers may be holding an old copy. In `index.html`, bump the number in `?v=7` (on the 5 lines that load `styles.css`, `config.js`, `i18n.js`, `app.js` and `scene.js`) to `?v=8`, and so on.
+If a change doesn't show up, browsers may be holding an old copy. In `index.html`, bump the `?v=` number on the lines that load `styles.css`, `config.js`, `i18n.js`, `ld.js`, `app.js` and `scene.js`.
+
+### Search engines (SEO)
+
+- The page title, description and social-preview tags are written directly in `index.html` so Google, WeChat and iMessage previews see them without running JavaScript. If you change the business name, phone or service area, update those lines too.
+- After editing services, prices, hours or FAQ in `config.js`, run `node tools/build-seo.js` to refresh the structured data (Google rich results) baked into `index.html`. The live page also rebuilds it on load.
+- `seo.url` in `config.js` is the site's public address. If you move to your own domain, change it there and in `index.html`, `robots.txt` and `sitemap.xml`.
+- `og-image.jpg` is the picture shown when the link is shared.
 
 ## Files
 
@@ -44,6 +51,8 @@ If a change doesn't show up, browsers may be holding an old copy. In `index.html
 - `i18n.js` – interface wording (buttons, headings) in both languages
 - `index.html`, `styles.css` – page structure and design
 - `app.js` – renders the page from the config; calculator, form and animations
-- `scene.js` – the 3D sign (three.js)
+- `scene.js` – the 3D hero film and process animation (three.js)
+- `ld.js`, `tools/build-seo.js` – structured data for search engines
+- `robots.txt`, `sitemap.xml`, `og-image.jpg` – search & sharing
 
 Tip: add `?lang=zh` or `?lang=en` to the link to open the site in a specific language, e.g. for sharing in WeChat.

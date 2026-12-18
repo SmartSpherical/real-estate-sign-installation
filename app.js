@@ -301,6 +301,12 @@
     burger.addEventListener("click", () => toggleMenu(burger.getAttribute("aria-expanded") !== "true"));
     menu.addEventListener("click", (e) => { if (e.target.closest("a")) toggleMenu(false); });
 
+    // hero chapter rail jumps to that moment of the film
+    $("#heroRail").addEventListener("click", (e) => {
+      const a = e.target.closest("[data-go]"); if (!a) return;
+      e.preventDefault(); heroGo(+a.dataset.go);
+    });
+
     // form
     $("#quoteForm").addEventListener("submit", submitForm);
 
@@ -329,6 +335,7 @@
       if (attachEstimate) showFormEstimate();
       $$(".reveal, .fade-up").forEach((el) => { const r = el.getBoundingClientRect(); if (r.top < innerHeight) el.classList.add("is-in"); });
       document.body.classList.remove("lang-fade");
+      heroStatus = ""; heroChapter = -2; onScroll();
       window.dispatchEvent(new CustomEvent("langchange", { detail: lang }));
     }, 220);
   }
@@ -470,7 +477,8 @@
     const hero = $("#hero").getBoundingClientRect();
     const stats = $("#stats").getBoundingClientRect();
     const proc = $("#process").getBoundingClientRect();
-    SCROLL.hero = clamp(-hero.top / hero.height);
+    SCROLL.hero = clamp(-hero.top / Math.max(1, hero.height - vh));
+    heroUI(SCROLL.hero);
     SCROLL.stats = clamp((vh - stats.top) / (stats.height + vh));
     const pp = clamp(-proc.top / (proc.height - vh));
     SCROLL.process = pp;
@@ -499,6 +507,42 @@
     $$(".nav__links a").forEach((a) => a.classList.toggle("is-active", a.getAttribute("href") === "#" + current));
   }
   const clamp = (v) => Math.max(0, Math.min(1, v));
+  const ramp = (a, b, v) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
+
+  /* ---------------- Hero film: copy, chapter captions, rail and HUD follow scroll ---------------- */
+  let heroChapter = -2, heroStatus = "";
+  function heroUI(p) {
+    const intro = document.documentElement.classList.contains("no-webgl") ? 1 : 1 - ramp(0.025, 0.075, p);
+    const introEl = $("#heroIntro");
+    introEl.style.opacity = intro.toFixed(3);
+    introEl.style.transform = `translate3d(0, ${(-40 * (1 - intro)).toFixed(1)}px, 0)`;
+    introEl.style.visibility = intro < 0.01 ? "hidden" : "";
+    $("#heroScroll").style.opacity = (1 - ramp(0, 0.03, p)).toFixed(3);
+    $("#heroBar").style.transform = `scaleX(${p.toFixed(4)})`;
+    const chaps = $$(".hchap");
+    let active = -1;
+    chaps.forEach((c, i) => { if (p >= +c.dataset.from && p < +c.dataset.to) active = i; });
+    if (active !== heroChapter) {
+      chaps.forEach((c, i) => { c.classList.toggle("is-active", i === active); c.classList.toggle("is-past", i < active); });
+      $$("#heroRail a").forEach((a, i) => { a.classList.toggle("is-active", i === active); a.classList.toggle("is-past", i < active); });
+      $(".hero").classList.toggle("is-playing", active >= 0);
+      heroChapter = active;
+    }
+    // readouts follow the same timeline as scene.js
+    const depth = 24 * ramp(0.25, 0.37, p);
+    $("#hudDepth").textContent = depth.toFixed(1).padStart(4, "0") + "″";
+    const lean = p < 0.31 ? null : 4.0 * (1 - ramp(0.42, 0.5, p));
+    $("#hudPlumb").textContent = lean == null ? "—" : `${(90 - lean).toFixed(1)}°`;
+    $("#hudPlumb").classList.toggle("ok", lean != null && lean < 0.05);
+    const st = ui("hero.st" + (active + 1));
+    if (st !== heroStatus) { $("#hudStatus").textContent = st; heroStatus = st; }
+    $("#hudStatus").classList.toggle("ok", active === 4);
+  }
+  function heroGo(p) {
+    const hero = $("#hero"), top = hero.getBoundingClientRect().top + scrollY;
+    scrollTo({ top: top + p * (hero.offsetHeight - innerHeight), behavior: reduced ? "auto" : "smooth" });
+  }
+
   const scheduleScroll = () => {
     if (scrollFrame !== null) return;
     scrollFrame = requestAnimationFrame(() => {
@@ -510,14 +554,7 @@
   /* ---------------- Structured data for Google ---------------- */
   function jsonLd() {
     let el = $("#ld"); if (!el) { el = document.createElement("script"); el.type = "application/ld+json"; el.id = "ld"; document.head.append(el); }
-    el.textContent = JSON.stringify({
-      "@context": "https://schema.org", "@type": "HomeAndConstructionBusiness",
-      name: t(S.business.name), description: t(S.seo.description), telephone: S.contact.phoneLink,
-      email: S.contact.email || undefined, areaServed: t(S.contact.serviceArea), url: location.href.split("#")[0],
-      foundingDate: String(S.business.founded),
-      makesOffer: S.services.map((s) => ({ "@type": "Offer", itemOffered: { "@type": "Service", name: t(s.name) },
-        priceSpecification: { "@type": "PriceSpecification", minPrice: s.price, priceCurrency: "CAD" } })),
-    });
+    if (window.buildLd) el.textContent = JSON.stringify(window.buildLd(S, t, location.href.split(/[?#]/)[0]));
   }
 
   /* ---------------- Boot ---------------- */
@@ -530,9 +567,13 @@
   // loader: wait for fonts + 3D (or give up after 3.5s)
   let pct = 0; const pctEl = $("#loaderPct");
   const ticker = setInterval(() => { pct = Math.min(96, pct + Math.random() * 9); pctEl.textContent = Math.round(pct) + "%"; }, 90);
+  // if the 3D never arrives (CDN blocked, very old device), fall back to a static hero
+  let sceneOk = false;
+  window.addEventListener("scene-ready", () => { sceneOk = true; }, { once: true });
+  setTimeout(() => { if (!sceneOk) { document.documentElement.classList.add("no-webgl"); window.SCENE_ABANDONED = true; onScroll(); } }, 9000);
   const ready = Promise.all([
     document.fonts?.ready ?? Promise.resolve(),
-    new Promise((r) => { window.addEventListener("scene-ready", r, { once: true }); setTimeout(r, 3500); }),
+    new Promise((r) => { window.addEventListener("scene-ready", r, { once: true }); setTimeout(r, 2500); }),
   ]);
   ready.then(() => {
     clearInterval(ticker); pctEl.textContent = "100%";
