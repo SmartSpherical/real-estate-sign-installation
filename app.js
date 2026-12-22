@@ -450,15 +450,26 @@
     setTimeout(() => spans.forEach((s) => s.classList.remove("lit")), 120 * spans.length + 1600);
   }
 
-  /* ---------------- Scroll: nav, HUD, shared progress for 3D ---------------- */
-  const SCROLL = (window.SCROLL = { hero: 0, stats: 0, process: 0, processVisible: false, anyVisible: true });
+  /* ---------------- Scroll: nav, HUD, shared progress for the film ---------------- */
+  const SCROLL = (window.SCROLL = { hero: 0, process: 0, processVisible: false, anyVisible: true });
   const navCanHide = matchMedia("(min-width: 1101px)");
   let lastY = 0, lastStep = -1, scrollFrame = null, scrollDirection = 0, directionStartY = 0;
+  /* Positions are measured once and reused, so scrolling never forces a layout.
+     The pinned stages are sized in svh, which stays put while a phone's address bar slides. */
+  const M = {};
+  function measure() {
+    const y = scrollY, at = (el) => { const r = el.getBoundingClientRect(); return { top: r.top + y, height: r.height }; };
+    M.vh = innerHeight; M.stage = $(".hero__stage").offsetHeight; M.pin = $(".process__sticky").offsetHeight;
+    M.hero = at($("#hero")); M.stats = at($("#stats")); M.proc = at($("#process"));
+    M.links = ["services", "pricing", "process", "faq", "contact"].map((id) => ({ id, top: at(document.getElementById(id)).top }));
+  }
+  const navEl = $("#nav"), menuEl = $("#mobileMenu"), barEl = $("#actionBar");
+  let lastLink = null;
   function onScroll() {
-    const y = Math.max(0, scrollY), vh = innerHeight;
-    const nav = $("#nav");
+    const y = Math.max(0, scrollY), vh = M.vh;
+    const nav = navEl;
     nav.classList.toggle("is-scrolled", y > 40);
-    const menuOpen = $("#mobileMenu").classList.contains("is-open");
+    const menuOpen = menuEl.classList.contains("is-open");
     if (menuOpen || y <= vh || !navCanHide.matches) nav.classList.remove("is-hidden");
     const delta = y - lastY;
     if (delta !== 0) {
@@ -472,18 +483,15 @@
       if (scrollDirection < 0 && directionTravel >= 12) nav.classList.remove("is-hidden");
     }
     lastY = y;
-    $("#actionBar").classList.toggle("is-shown", y > vh * 0.8);
+    barEl.classList.toggle("is-shown", y > vh * 0.8);
 
-    const hero = $("#hero").getBoundingClientRect();
-    const stats = $("#stats").getBoundingClientRect();
-    const proc = $("#process").getBoundingClientRect();
-    SCROLL.hero = clamp(-hero.top / Math.max(1, hero.height - vh));
+    SCROLL.hero = clamp((y - M.hero.top) / Math.max(1, M.hero.height - M.stage));
     heroUI(SCROLL.hero);
-    SCROLL.stats = clamp((vh - stats.top) / (stats.height + vh));
-    const pp = clamp(-proc.top / (proc.height - vh));
+    const pp = clamp((y - M.proc.top) / Math.max(1, M.proc.height - M.pin));
     SCROLL.process = pp;
-    SCROLL.processVisible = proc.top < vh && proc.bottom > 0;
-    SCROLL.anyVisible = stats.bottom > 0 || SCROLL.processVisible;
+    SCROLL.processVisible = M.proc.top - y < vh && M.proc.top + M.proc.height > y;
+    SCROLL.anyVisible = M.stats.top + M.stats.height > y || SCROLL.processVisible;
+    dispatchEvent(new Event("site-scroll"));
 
     // process HUD
     const n = S.process.length;
@@ -494,17 +502,17 @@
       $("#hudStep").textContent = String(step + 1).padStart(2, "0");
       lastStep = step;
     }
-    // readouts follow the same story the 3D tells
-    const lean = 4.5 * (1 - clamp((pp - 0.5) / 0.1));
+    // readouts follow the same timeline as tools/film/film.py
+    const lean = 4 * (1 - clamp((pp - 0.49) / 0.04));
     $("#roLevel").textContent = lean.toFixed(1) + "°";
-    $("#roAnchors").textContent = `${Math.round(24 * clamp((pp - 0.42) / 0.12))}/24 in`;
+    $("#roAnchors").textContent = `${Math.round(24 * clamp((pp - 0.42) / 0.08))}/24 in`;
     const on = pp > 0.86;
     const rc = $("#roCircuit"); rc.textContent = ui(on ? "ro.on" : "ro.off"); rc.classList.toggle("on", on);
 
     // active nav link
     let current = "";
-    ["services", "pricing", "process", "faq", "contact"].forEach((id) => { const r = document.getElementById(id).getBoundingClientRect(); if (r.top < vh * 0.4) current = id; });
-    $$(".nav__links a").forEach((a) => a.classList.toggle("is-active", a.getAttribute("href") === "#" + current));
+    for (const l of M.links) if (l.top - y < vh * 0.4) current = l.id;
+    if (current !== lastLink) { lastLink = current; $$(".nav__links a").forEach((a) => a.classList.toggle("is-active", a.getAttribute("href") === "#" + current)); }
   }
   const clamp = (v) => Math.max(0, Math.min(1, v));
   const ramp = (a, b, v) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
@@ -512,7 +520,7 @@
   /* ---------------- Hero film: copy, chapter captions, rail and HUD follow scroll ---------------- */
   let heroChapter = -2, heroStatus = "";
   function heroUI(p) {
-    const intro = document.documentElement.classList.contains("no-webgl") ? 1 : 1 - ramp(0.025, 0.075, p);
+    const intro = document.documentElement.classList.contains("no-film") ? 1 : 1 - ramp(0.025, 0.075, p);
     const introEl = $("#heroIntro");
     introEl.style.opacity = intro.toFixed(3);
     introEl.style.transform = `translate3d(0, ${(-40 * (1 - intro)).toFixed(1)}px, 0)`;
@@ -528,7 +536,7 @@
       $(".hero").classList.toggle("is-playing", active >= 0);
       heroChapter = active;
     }
-    // readouts follow the same timeline as scene.js
+    // readouts follow the same timeline as tools/film/film.py
     const depth = 24 * ramp(0.25, 0.37, p);
     $("#hudDepth").textContent = depth.toFixed(1).padStart(4, "0") + "″";
     const lean = p < 0.31 ? null : 4.0 * (1 - ramp(0.42, 0.5, p));
@@ -540,7 +548,7 @@
   }
   function heroGo(p) {
     const hero = $("#hero"), top = hero.getBoundingClientRect().top + scrollY;
-    scrollTo({ top: top + p * (hero.offsetHeight - innerHeight), behavior: reduced ? "auto" : "smooth" });
+    scrollTo({ top: top + p * (hero.offsetHeight - M.stage), behavior: reduced ? "auto" : "smooth" });
   }
 
   const scheduleScroll = () => {
@@ -561,19 +569,23 @@
   render();
   bind();
   addEventListener("scroll", scheduleScroll, { passive: true });
-  addEventListener("resize", scheduleScroll);
+  const remeasure = () => { measure(); scheduleScroll(); };
+  addEventListener("resize", remeasure);
+  new ResizeObserver(remeasure).observe(document.body);
+  measure();
   onScroll();
 
-  // loader: wait for fonts + 3D (or give up after 3.5s)
+  // loader: wait for fonts + the first film frame (or give up after 2.5s)
   let pct = 0; const pctEl = $("#loaderPct");
   const ticker = setInterval(() => { pct = Math.min(96, pct + Math.random() * 9); pctEl.textContent = Math.round(pct) + "%"; }, 90);
-  // if the 3D never arrives (CDN blocked, very old device), fall back to a static hero
-  let sceneOk = false;
-  window.addEventListener("scene-ready", () => { sceneOk = true; }, { once: true });
-  setTimeout(() => { if (!sceneOk) { document.documentElement.classList.add("no-webgl"); window.SCENE_ABANDONED = true; onScroll(); } }, 9000);
+  // if no frame ever arrives, fall back to a static hero
+  let filmOk = false;
+  window.addEventListener("film-ready", () => { filmOk = true; }, { once: true });
+  addEventListener("film-ready", () => { document.documentElement.classList.remove("no-film"); remeasure(); }, { once: true });
+  setTimeout(() => { if (!filmOk) { document.documentElement.classList.add("no-film"); measure(); onScroll(); } }, 9000);
   const ready = Promise.all([
     document.fonts?.ready ?? Promise.resolve(),
-    new Promise((r) => { window.addEventListener("scene-ready", r, { once: true }); setTimeout(r, 2500); }),
+    new Promise((r) => { window.addEventListener("film-ready", r, { once: true }); setTimeout(r, 2500); }),
   ]);
   ready.then(() => {
     clearInterval(ticker); pctEl.textContent = "100%";

@@ -36,7 +36,7 @@ To change the address, edit the end of `contact.formEndpoint` in `config.js`.
 
 ### After big edits
 
-If a change doesn't show up, browsers may be holding an old copy. In `index.html`, bump the `?v=` number on the lines that load `styles.css`, `config.js`, `i18n.js`, `ld.js`, `app.js` and `scene.js`.
+If a change doesn't show up, browsers may be holding an old copy. In `index.html`, bump the `?v=` number on the lines that load `styles.css`, `config.js`, `i18n.js`, `ld.js`, `app.js` and `film.js`.
 
 ### Search engines (SEO)
 
@@ -51,7 +51,9 @@ If a change doesn't show up, browsers may be holding an old copy. In `index.html
 - `i18n.js` – interface wording (buttons, headings) in both languages
 - `index.html`, `styles.css` – page structure and design
 - `app.js` – renders the page from the config; calculator, form and animations
-- `scene.js` – the 3D hero film and process animation (three.js)
+- `film.js` – plays the hero and process films as you scroll
+- `film/` – the finished film frames (landscape and portrait)
+- `tools/film/` – the Blender scene the films are rendered from
 - `ld.js`, `tools/build-seo.js` – structured data for search engines
 - `robots.txt`, `sitemap.xml`, `og-image.jpg` – search & sharing
 

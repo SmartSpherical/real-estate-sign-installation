@@ -36,7 +36,7 @@ window.SITE = {
       en: "Post & panel installs, riders, open house signs and pickups for realtors across the GTA. Booked online, installed plumb, removed when it sells.",
       zh: "为大多伦多地区地产经纪提供立柱招牌安装、挂牌更换、开放日指示牌及回收服务。在线预约，安装端正，售出即撤。",
     },
-    panelText: "FOR SALE",           // words on the 3D sign panel
+    panelText: "FOR SALE",           // words on the sign in the film (after changing: re-render, see tools/film/README.md)
   },
 
   /* ---------- 3. CONTACT INFO ------------------------------------------- */

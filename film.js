@@ -1,0 +1,103 @@
+/* Plays the pre-rendered installation films behind the page, scrubbed by scroll.
+   Every frame is a finished picture (see tools/film), so a phone only has to
+   draw one or two images per tick: no live 3D, no shaders, no layout reads.
+   Files: film/<hero|process>-<l|p>/000.webp ...  l = landscape, p = portrait. */
+(() => {
+  "use strict";
+  const VERSION = "1";                       // bump after re-rendering frames
+  const COUNT = { hero: 150, process: 60 };
+  const AHEAD = 12, BEHIND = 6;              // decoded frames kept either side of the playhead
+  const canvas = document.getElementById("scene"), ctx = canvas.getContext("2d", { alpha: false });
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const lite = !!navigator.connection?.saveData;
+  const touch = matchMedia("(pointer: coarse)").matches;
+  const sc = window.SCROLL;
+  const films = {};
+  let shape = "", W = 0, H = 0, film = null, cur = 0, dir = 1, last = 0, raf = 0, drawn = "", announced = false;
+
+  class Film {
+    constructor(name, shape) {
+      this.name = name; this.n = COUNT[name]; this.dir = `film/${name}-${shape}/`;
+      this.blobs = new Array(this.n); this.bmp = new Map(); this.decoding = new Set(); this.tries = {}; this.stopped = false;
+      // coarse to fine: the whole film is scrubbable after an eighth of the download
+      const seen = new Set([0, this.n - 1]);
+      for (const step of lite ? [8, 4] : [8, 4, 2, 1]) for (let i = 0; i < this.n; i += step) seen.add(i);
+      this.queue = [...seen];
+    }
+    start(lanes = 6) { if (this.started) return; this.started = true; for (let i = 0; i < lanes; i++) this.lane(); }
+    async lane() {
+      while (this.queue.length && !this.stopped) {
+        const i = this.queue.shift();
+        try {
+          const r = await fetch(`${this.dir}${String(i).padStart(3, "0")}.webp?v=${VERSION}`);
+          if (!r.ok) throw new Error(r.status);
+          this.blobs[i] = await r.blob(); this.window(film === this ? cur : 0); wake();
+        } catch { if ((this.tries[i] = (this.tries[i] || 0) + 1) < 3) { this.queue.push(i); await new Promise((r) => setTimeout(r, 600)); } }
+      }
+    }
+    // keep a small moving window decoded; everything else stays compressed
+    window(at) {
+      const lo = Math.floor(at) - (dir > 0 ? BEHIND : AHEAD), hi = Math.ceil(at) + (dir > 0 ? AHEAD : BEHIND);
+      for (const [i, b] of this.bmp) if ((i < lo || i > hi) && this.bmp.size > 3 && i !== this.near(at)) { b.close?.(); this.bmp.delete(i); }
+      const want = [];
+      for (let i = Math.max(0, lo); i <= Math.min(this.n - 1, hi); i++) if (this.blobs[i] && !this.bmp.has(i) && !this.decoding.has(i)) want.push(i);
+      want.sort((a, b) => Math.abs(a - at) - Math.abs(b - at));
+      if (!want.length && !this.bmp.size && !this.decoding.size) { const i = this.nearIn(at, (k) => this.blobs[k]); if (i >= 0) want.push(i); }
+      for (const i of want) {
+        if (this.decoding.size >= 4) break;
+        this.decoding.add(i);
+        createImageBitmap(this.blobs[i]).then((b) => { this.stopped ? b.close() : this.bmp.set(i, b); }, () => { this.blobs[i] = undefined; })
+          .finally(() => { this.decoding.delete(i); wake(); });
+      }
+    }
+    nearIn(at, has) { const c = Math.round(at); for (let d = 0; d < this.n; d++) { if (has(c - d)) return c - d; if (has(c + d)) return c + d; } return -1; }
+    near(at) { return this.nearIn(at, (k) => this.bmp.has(k)); }
+    free() { for (const b of this.bmp.values()) b.close?.(); this.bmp.clear(); }
+    stop() { this.stopped = true; this.free(); }
+  }
+
+  function resize(force) {
+    const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
+    const next = w / h < 0.85 ? "p" : "l";
+    if (next !== shape) { shape = next; for (const k in films) { films[k].stop(); delete films[k]; } film = null; }
+    // never more pixels than the frames contain
+    const src = shape === "p" ? [640, 1280] : [1280, 720], k = Math.min(devicePixelRatio || 1, 2, 1.25 / Math.max(w / src[0], h / src[1]));
+    const nw = Math.round(w * k), nh = Math.round(h * k);
+    if (force || nw !== W || nh !== H) { W = canvas.width = nw; H = canvas.height = nh; ctx.imageSmoothingQuality = touch ? "medium" : "high"; drawn = ""; wake(); }
+  }
+  const get = (name) => (films[name] ||= new Film(name, shape));
+  function paint(b, alpha) {
+    const s = Math.max(W / b.width, H / b.height), w = b.width * s, h = b.height * s;
+    ctx.globalAlpha = alpha; ctx.drawImage(b, (W - w) / 2, (H - h) / 2, w, h);
+  }
+  function draw() {
+    const i = Math.floor(cur), f = cur - i, a = film.bmp.get(i), b = film.bmp.get(i + 1);
+    let key;
+    if (a && b && f > 0.02 && f < 0.98) { key = `${film.name}${i}+${f.toFixed(2)}`; if (key !== drawn) { paint(a, 1); paint(b, f); } }
+    else {
+      const n = film.near(cur); if (n < 0) return;
+      key = film.name + n; if (key !== drawn) paint(film.bmp.get(n), 1);
+    }
+    drawn = key;
+    if (!announced) { announced = true; dispatchEvent(new Event("film-ready")); setTimeout(() => get("process").start(2), 6000); }
+  }
+  function tick(now) {
+    raf = 0;
+    const name = sc.processVisible ? "process" : "hero", next = get(name);
+    const target = Math.round((name === "hero" ? sc.hero : sc.process) * (next.n - 1));
+    if (next !== film) { film?.free(); film = next; film.start(); cur = target; drawn = ""; }
+    if (!sc.anyVisible && announced) { last = 0; return; }
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60, gap = target - cur; last = now;
+    if (gap) dir = Math.sign(gap);
+    cur = reduced || Math.abs(gap) < 0.02 ? target : cur + gap * (1 - Math.exp(-dt * 10));
+    film.window(cur); draw();
+    if (cur !== target) wake(); else last = 0;
+  }
+  function wake() { if (!raf) raf = requestAnimationFrame(tick); }
+
+  // the canvas is sized in lvh, so a phone's address bar sliding away never resizes it
+  new ResizeObserver(() => resize()).observe(canvas);
+  addEventListener("site-scroll", wake);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { drawn = ""; wake(); } });
+  resize(true); get("hero").start(); wake();
+})();
