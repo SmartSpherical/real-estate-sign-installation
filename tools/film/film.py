@@ -6,7 +6,7 @@ import bpy, numpy as np
 from mathutils import Vector
 import scene as K
 pi = math.pi
-COUNT = {"hero": 150, "process": 60}; SIZE = {"l": (1280, 720), "p": (640, 1280)}
+COUNT = {"hero": 299, "process": 119}; SIZE = {"l": (1280, 720), "p": (640, 1280)}
 clamp = lambda v, a=0., b=1.: max(a, min(b, v))
 def rg(a, b, v): return clamp((v - a) / (b - a))
 def sm(a, b, v): t = rg(a, b, v); return t*t*t*(t*(6*t - 15) + 10)

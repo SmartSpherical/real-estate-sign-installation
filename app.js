@@ -464,7 +464,7 @@
     M.links = ["services", "pricing", "process", "faq", "contact"].map((id) => ({ id, top: at(document.getElementById(id)).top }));
   }
   const navEl = $("#nav"), menuEl = $("#mobileMenu"), barEl = $("#actionBar");
-  let lastLink = null;
+  let lastLink = null, filmOff = false, heroOff = false, procOff = false;
   function onScroll() {
     const y = Math.max(0, scrollY), vh = M.vh;
     const nav = navEl;
@@ -489,8 +489,16 @@
     heroUI(SCROLL.hero);
     const pp = clamp((y - M.proc.top) / Math.max(1, M.proc.height - M.pin));
     SCROLL.process = pp;
-    SCROLL.processVisible = M.proc.top - y < vh && M.proc.top + M.proc.height > y;
-    SCROLL.anyVisible = M.stats.top + M.stats.height > y || SCROLL.processVisible;
+    // half a screen of margin, so the film is ready before it comes into view
+    const near = vh * 0.5;
+    SCROLL.processVisible = M.proc.top - y < vh + near && M.proc.top + M.proc.height > y - near;
+    SCROLL.anyVisible = M.stats.top + M.stats.height > y - near || SCROLL.processVisible;
+    // elsewhere solid sections cover the film: switch its layers off to free graphics memory
+    if (filmOff === SCROLL.anyVisible) document.documentElement.classList.toggle("film-off", (filmOff = !SCROLL.anyVisible));
+    // phones also drop the pinned panels while they are well out of view (see .hero-off in styles.css)
+    const ho = M.hero.top + M.hero.height < y - near, po = !SCROLL.processVisible;
+    if (ho !== heroOff) document.documentElement.classList.toggle("hero-off", (heroOff = ho));
+    if (po !== procOff) document.documentElement.classList.toggle("process-off", (procOff = po));
     dispatchEvent(new Event("site-scroll"));
 
     // process HUD
