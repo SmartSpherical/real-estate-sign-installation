@@ -6,6 +6,8 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const steady = reduced || matchMedia("(max-width: 860px), (pointer: coarse)").matches;   // numbers don't count up
+  const fixed = (v, dec) => v.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
   /* ---------------- Language ---------------- */
   const store = {
@@ -93,7 +95,7 @@
     // stats
     $("#statsGrid").innerHTML = S.stats.map((s, i) => `
       <div class="stat glass fade-up" style="--d:${i}">
-        <div class="stat__num"><span data-count="${s.value}" data-dec="${s.decimals || 0}">0</span><sup>${esc(s.suffix || "")}</sup></div>
+        <div class="stat__num"><span data-count="${s.value}" data-dec="${s.decimals || 0}">${steady ? fixed(s.value, s.decimals || 0) : 0}</span><sup>${esc(s.suffix || "")}</sup></div>
         <p class="stat__label">${esc(t(s.label))}</p>
       </div>`).join("");
 
@@ -429,11 +431,11 @@
   let countedAll = false;
   function countUp(card) {
     const el = $("[data-count]", card), to = +el.dataset.count, dec = +el.dataset.dec;
-    if (reduced) { el.textContent = to.toFixed(dec); return; }
+    if (steady) return;
     const start = performance.now(), dur = 1800;
     const step = (now) => {
       const k = Math.min(1, (now - start) / dur), e = 1 - Math.pow(1 - k, 4);
-      el.textContent = (to * e).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+      el.textContent = fixed(to * e, dec);
       if (k < 1) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);

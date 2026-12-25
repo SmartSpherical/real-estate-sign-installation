@@ -13,7 +13,7 @@ window.UI = {
     "hero.book": "Book an install",
     "hero.c1.k": "Survey", "hero.c1.t": "Located. Marked. Measured.",
     "hero.c1.d": "Utility locates confirmed and the spot laser-marked before a single shovel touches the lawn.",
-    "hero.c2.k": "Set", "hero.c2.t": "Driven twenty-four inches deep.",
+    "hero.c2.k": "Set", "hero.c2.t": "Driven twenty‑four inches deep.",
     "hero.c2.d": "Seated in undisturbed soil, so the post stands through wind, frost and a hundred showings.",
     "hero.c3.k": "Plumb", "hero.c3.t": "Dead plumb, to a tenth of a degree.",
     "hero.c3.d": "Laser-levelled and checked twice. A crooked post says a lot about a listing.",

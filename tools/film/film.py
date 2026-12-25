@@ -6,7 +6,7 @@ import bpy, numpy as np
 from mathutils import Vector
 import scene as K
 pi = math.pi
-COUNT = {"hero": 299, "process": 119}; SIZE = {"l": (1280, 720), "p": (640, 1280)}
+COUNT = {"hero": 299, "process": 119}; SIZE = {"l": (1600, 900), "p": (800, 1600)}
 clamp = lambda v, a=0., b=1.: max(a, min(b, v))
 def rg(a, b, v): return clamp((v - a) / (b - a))
 def sm(a, b, v): t = rg(a, b, v); return t*t*t*(t*(6*t - 15) + 10)
@@ -40,8 +40,8 @@ def soil(A, k):
         T = t if z > .045 else (up + math.sqrt(up*up + 4*4.9*(-.015))) / 9.8 if up*up > .3 else t
         o.location = (math.cos(a)*(.05+sp*T), math.sin(a)*(.05+sp*T), max(z, .045) if T == t else .045); o.rotation_euler = [s*T for s in sp3]; o.hide_render = not on
 def lights(A, dusk, house, garden, up, bg=None):
-    M = A["M"]; A["skymix"].inputs[0].default_value = dusk; A["bg"].inputs[1].default_value = lerp(1.75, 1.05, dusk) if bg is None else bg
-    A["sun"].data.energy = lerp(1.6, 0, clamp(dusk * 1.6)); A["fill"].data.energy = lerp(300, 210, dusk)
+    M = A["M"]; A["skymix"].inputs[0].default_value = dusk; A["bg"].inputs[1].default_value = lerp(1.75, 1.45, dusk) if bg is None else bg
+    A["sun"].data.energy = lerp(1.6, 0, clamp(dusk * 1.6)); A["fill"].data.energy = lerp(300, 330, dusk)
     n = len(A["rooms"])
     for i, (l, e) in enumerate(A["rooms"]): l.data.energy = e * house(i / n)
     h = house(.5); K.strength(M["lamp"], 9 * h); K.strength(M["down"], 26 * h)
@@ -81,7 +81,7 @@ def hero(A, p):
     for i, k in enumerate(("yel", "org")): show(A["paint"][k], p > .06 + i*.03)
     tidy(A, p, .66)
     show(A["laser"], .345 < p < .56); A["laser"].location.z = 1.9 * (1 - out(rg(.345, .385, p)) + rg(.535, .56, p)**2)
-    on = .385 < p < .53; K.strength(A["M"]["laser"], 40 if on else 0)
+    on = .385 < p < .53; K.strength(A["M"]["laser"], 12 if on else 0)
     for l in A["line"]: l.hide_render = not on
     for a in A["arrows"]: show(a, False)
     for c in A["cans"]: c.hide_render = p < .6
@@ -105,7 +105,7 @@ def setup(orient, engine, samples, scale):
         c = s.cycles; pr = bpy.context.preferences.addons["cycles"].preferences; pr.compute_device_type = "METAL"; pr.get_devices()
         for d in pr.devices: d.use = d.type == "METAL"
         c.device = "GPU"; c.samples = samples; c.use_adaptive_sampling = True; c.adaptive_threshold = .03; c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"; c.denoising_use_gpu = True
-        c.max_bounces = 4; c.diffuse_bounces = 2; c.glossy_bounces = 2; c.transmission_bounces = 3; c.transparent_max_bounces = 5; c.sample_clamp_indirect = 4; c.caustics_reflective = c.caustics_refractive = False; c.use_light_tree = True; c.seed = 1
+        c.max_bounces = 4; c.diffuse_bounces = 2; c.glossy_bounces = 2; c.transmission_bounces = 3; c.transparent_max_bounces = 5; c.sample_clamp_indirect = 4; c.caustics_reflective = c.caustics_refractive = False; c.sampling_pattern = "TABULATED_SOBOL"; c.denoising_prefilter = "ACCURATE"; c.use_light_tree = True; c.seed = 1
     else:
         e = s.eevee; e.taa_render_samples = samples; e.use_raytracing = True; e.use_shadows = True
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); s.collection.objects.link(cam); s.camera = cam; cam.data.sensor_width = 36; cam.data.sensor_fit = "AUTO"; cam.data.clip_start = .02; cam.data.dof.use_dof = True; return cam
@@ -120,5 +120,5 @@ if __name__ == "__main__":
         if os.path.exists(f): continue
         t = time.time(); p = i / (n-1); (hero if film == "hero" else process)(A, p); q = [float(np.interp(p, x, row)) for row in P]
         cam.location = q[:3]; d = Vector(q[3:6]) - cam.location; cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler(); cam.data.lens = q[6]; cam.data.shift_x, cam.data.shift_y = q[7], q[8]
-        near = (Vector((.3, 0, 1)) - cam.location).length; cam.data.dof.focus_distance = near; cam.data.dof.aperture_fstop = 4.0 if near < 6 else 8
+        near = (Vector((.3, 0, 1)) - cam.location).length; cam.data.dof.focus_distance = near; cam.data.dof.aperture_fstop = 14   # deep focus: grass and house both stay crisp
         bpy.context.scene.render.filepath = f; bpy.ops.render.render(write_still=True); print("FRAME", i, round(time.time()-t, 1), flush=True)
